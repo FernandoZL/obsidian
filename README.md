@@ -25,7 +25,7 @@ Elige el paquete según lo que quieras usar. Los ZIP de la versión actual se pr
 | **Plugin** | Notas, materias, proyectos, tareas, captura y red automática | Obsidian en Windows, macOS, Linux, iOS o Android |
 | **Windows** | Plugin y conexiones con consolas de IA | Windows y Node.js 22+ |
 | **Linux** | Plugin, memoria de consolas y conexión opcional con iCloud | Linux, Node.js 22+; iCloud requiere Python 3.10+ y rclone |
-| **Servidor Windows** (en el ZIP Windows, `INSTALAR-SERVIDOR.bat`) | Memorias compartidas con iCloud y captura de consolas, sin Obsidian ni instaladores | Windows con PowerShell 5.1; Node y rclone se descargan portables. [Guía](docs/SERVIDOR.md) |
+| **Servidor Windows** (en el ZIP Windows, `INSTALAR-SERVIDOR.bat`) | Captura de consolas y envío de memorias a iCloud (solo envía; no descarga la bóveda), sin Obsidian ni instaladores | Windows con PowerShell 5.1; Node y rclone se descargan portables. [Guía](docs/SERVIDOR.md) |
 
 ### Solo quieres el complemento
 

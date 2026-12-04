@@ -1,8 +1,9 @@
 # Neuronas en un servidor Windows, sin la app de Obsidian.
-# Descarga Node portable (si falta) y rclone, conecta iCloud, sincroniza solo
-# "09 - Memoria IA" y deja la captura de conversaciones funcionando.
+# Descarga Node portable (si falta) y rclone, conecta iCloud y deja la captura de
+# conversaciones funcionando. Solo ENVIA las memorias del servidor a
+# "09 - Memoria IA/Servidores/<servidor>": nunca descarga la boveda principal.
 # Los textos van sin tildes: PowerShell 5.1 lee los .ps1 sin BOM como ANSI.
-param([string]$VaultPath)
+param([string]$VaultPath, [string]$Nombre)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -136,7 +137,7 @@ function Register-HiddenTask([string]$Name, [string]$Vbs, [int]$Minutes, [int]$L
   Register-ScheduledTask -TaskName $Name -Action $action -Trigger $triggers -Principal $principal -Settings $settings -Force | Out-Null
 }
 
-Write-Host 'Neuronas para servidor: memorias compartidas con iCloud, sin Obsidian.'
+Write-Host 'Neuronas para servidor: captura y envia sus memorias a iCloud, sin Obsidian. No descarga tu boveda.'
 if (-not (Test-Path -LiteralPath (Join-Path $repo 'dist\main.js'))) { throw 'Falta dist\main.js. Usa el ZIP Neuronas-<version>-Windows.zip, no una copia del codigo fuente.' }
 
 $node = Get-NodePath
@@ -161,55 +162,61 @@ $env:RCLONE_PASSWORD_COMMAND = "powershell.exe -NoProfile -NonInteractive -Execu
 
 $settings = $null
 if (Test-Path -LiteralPath $settingsFile) { $settings = Get-Content -LiteralPath $settingsFile -Raw -Encoding UTF8 | ConvertFrom-Json }
-$initialized = Test-Path -LiteralPath (Join-Path $state 'initialized.json')
+$sync = Join-Path $PSScriptRoot 'icloud-sync.js'
 
-if ($initialized -and $settings) {
+if ($settings) {
   Write-Host ''
-  Write-Host ('Este servidor ya sincroniza: ' + $settings.vault)
+  Write-Host ('Este servidor ya envia sus memorias como: ' + $settings.server)
   if (Read-YesNo 'Renovar la sesion de iCloud (vence cada 30 dias)?') {
     Connect-ICloud $false
-    & $node (Join-Path $PSScriptRoot 'icloud-sync.js')
-    if ($LASTEXITCODE -ne 0) { throw 'La sincronizacion fallo despues de renovar. Revisa el registro en ' + (Join-Path $state 'sync.log') }
+    & $node $sync
+    if ($LASTEXITCODE -ne 0) { throw 'El envio fallo despues de renovar. Revisa el registro en ' + (Join-Path $state 'sync.log') }
   }
   Write-Host 'Listo.'
   return
 }
 
-if (-not $VaultPath) { $VaultPath = if ($settings) { $settings.vault } else { Join-Path $env:USERPROFILE 'Neuronas' } }
+if (-not $VaultPath) { $VaultPath = Join-Path $env:USERPROFILE 'Neuronas' }
 Write-Host ''
-Write-Host ('Carpeta local de las memorias: ' + $VaultPath)
+Write-Host ('Carpeta local de las memorias de este servidor: ' + $VaultPath)
 $answer = (Read-Host 'Pulsa Enter para usarla, o pega otra ruta').Trim().Trim('"')
 if ($answer) { $VaultPath = $answer }
 $VaultPath = [IO.Path]::GetFullPath($VaultPath)
 
+if (-not $Nombre) { $Nombre = $env:COMPUTERNAME }
+Write-Host ('Nombre con el que veras este servidor en tu boveda: ' + $Nombre)
+$answer = (Read-Host 'Pulsa Enter para usarlo, o escribe otro').Trim()
+if ($answer) { $Nombre = $answer }
+$server = & $node -e "process.stdout.write(require(process.argv[1]).serverFolder(process.argv[2]))" $sync $Nombre
+if ($LASTEXITCODE -ne 0 -or -not $server) { throw 'Nombre de servidor no valido.' }
+
 Connect-ICloud (-not (Test-Path -LiteralPath $rcloneConf))
 $remote = Find-RemoteVault
 Write-Host ('Boveda encontrada en iCloud: ' + $remote)
+Write-Host ('Las memorias de este servidor se enviaran a: 09 - Memoria IA/Servidores/' + $server)
+Write-Host 'Este servidor NO descarga nada de tu boveda.'
 
-# rclone guarda una huella .md5 junto a los filtros: se copian a una carpeta del usuario.
 $filters = Join-Path $state 'icloud-filtros.txt'
 Copy-Item -Force (Join-Path $PSScriptRoot 'icloud-filtros.txt') $filters
 
 $settingsJson = [ordered]@{
-  vault = $VaultPath; remote = $remote; state = $state
+  vault = $VaultPath; remote = $remote; server = $server; state = $state
   rclone = $script:rclone; rcloneConfig = $rcloneConf; passwordScript = $passwordScript
   filters = $filters
 } | ConvertTo-Json
 Write-Utf8 $settingsFile ($settingsJson + "`n")
 
-Write-Host ''
-Write-Host 'Primera sincronizacion: se descarga "09 - Memoria IA" (unos MB). Si un archivo existe en ambos lados, gana iCloud.'
-& $node (Join-Path $PSScriptRoot 'icloud-sync.js') --initialize
-if ($LASTEXITCODE -ne 0) { throw 'La primera sincronizacion fallo. Revisa ' + (Join-Path $state 'sync.log') }
-
 # Conectores de Claude, Codex y Gemini, y captura de conversaciones cada minuto.
 & (Join-Path $repo 'scripts\install.ps1') -VaultPath $VaultPath -Activate -NodePath $node -SinObsidian
 
+& $node $sync
+if ($LASTEXITCODE -ne 0) { throw 'El primer envio fallo. Revisa ' + (Join-Path $state 'sync.log') }
+
 $vbs = Join-Path $state 'icloud-hidden.vbs'
-$command = '"' + $node + '" "' + (Join-Path $PSScriptRoot 'icloud-sync.js') + '" --quiet'
+$command = '"' + $node + '" "' + $sync + '" --quiet'
 Write-Utf8 $vbs ("Set shell = CreateObject(""WScript.Shell"")`r`nshell.Run ""$($command.Replace('"', '""'))"", 0, True`r`n")
 Register-HiddenTask 'ObsidianNeuronas-iCloud' $vbs 3 30
 Write-Host ''
-Write-Host 'Listo. Las memorias se sincronizan con iCloud cada 3 minutos mientras tu sesion de Windows este abierta (tambien desconectada).'
+Write-Host 'Listo. Las memorias de este servidor se envian a iCloud cada 3 minutos mientras tu sesion de Windows este abierta (tambien desconectada).'
 Write-Host 'Cuando Apple venza la sesion (unos 30 dias), vuelve a ejecutar INSTALAR-SERVIDOR.bat y elige renovar.'
 Write-Host ('Registro: ' + (Join-Path $state 'sync.log'))

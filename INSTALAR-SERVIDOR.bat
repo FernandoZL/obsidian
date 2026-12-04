@@ -2,7 +2,7 @@
 setlocal
 chcp 65001 >nul
 cd /d "%~dp0"
-echo Neuronas para servidor - memorias compartidas con iCloud, sin Obsidian
+echo Neuronas para servidor - envia sus memorias a iCloud, sin Obsidian
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "%~dp0scripts\windows\servidor.ps1" %*
 if errorlevel 1 (
   echo.
