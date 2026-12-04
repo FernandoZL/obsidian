@@ -1,0 +1,7 @@
+# Servidor Windows: solo se sincronizan las memorias de Neuronas.
+# El resto de la bóveda (notas, adjuntos y .obsidian) se queda en iCloud.
+- **/*.tmp
+- **/.DS_Store
++ /.neuronas-icloud-access
++ /09 - Memoria IA/**
+- **
