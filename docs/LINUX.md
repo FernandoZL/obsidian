@@ -51,6 +51,6 @@ Detiene servicios y retira conexiones de esa instalación. Conserva notas, crede
 
 ## Windows
 
-Sigue usando `INSTALAR.bat` y `scripts/uninstall.ps1`: mantienen rutas `AppData`, respaldos de configuración y tareas VBS. La regla de acceso a toda la memoria es compartida. La política de iCloud de Linux no se aplica a Windows.
+Sigue usando `INSTALAR.bat` y `scripts/uninstall.ps1`: mantienen rutas `AppData`, respaldos de configuración y tareas VBS. La regla de acceso a toda la memoria es compartida. La política de iCloud de Linux no se aplica a Windows. Para servidores Windows sin Obsidian, consulta [SERVIDOR.md](SERVIDOR.md).
 
 Referencias: [iCloud en rclone](https://rclone.org/iclouddrive/), [bisync](https://rclone.org/bisync/), [sincronización de Obsidian](https://obsidian.md/help/sync-notes).

@@ -1,9 +1,9 @@
-param([string]$VaultPath, [string]$PreviousVault, [switch]$Activate, [switch]$Interactive, [switch]$WithoutConnectors)
+param([string]$VaultPath, [string]$PreviousVault, [switch]$Activate, [switch]$Interactive, [switch]$WithoutConnectors, [string]$NodePath, [switch]$SinObsidian)
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 $repoPath = Split-Path -Parent $PSScriptRoot
-$nodePath = (Get-Command node -ErrorAction Stop).Source
+$nodePath = if ($NodePath) { $NodePath } else { (Get-Command node -ErrorAction Stop).Source }
 $nodeMajor = & $nodePath -p "Number(process.versions.node.split('.')[0])"
 if ($LASTEXITCODE -ne 0 -or [int]$nodeMajor -lt 22) { throw 'Instala Node.js 22 o posterior desde nodejs.org.' }
 if (-not $VaultPath) {
@@ -45,6 +45,8 @@ if ($Activate -and $withConnectors) {
   Start-ScheduledTask -TaskName 'ObsidianNeuronas-Sync'
   Write-Host 'Memorias conectadas. La captura funciona con esta sesion de Windows abierta.'
 }
-Write-Host ('Listo. Abre esta carpeta como boveda en Obsidian: ' + $installed.vault)
-Write-Host 'Activa Neuronas en Ajustes > Complementos de comunidad y reinicia Obsidian.'
+if ($SinObsidian) { Write-Host ('Memorias locales en: ' + $installed.vault) } else {
+  Write-Host ('Listo. Abre esta carpeta como boveda en Obsidian: ' + $installed.vault)
+  Write-Host 'Activa Neuronas en Ajustes > Complementos de comunidad y reinicia Obsidian.'
+}
 if ($installed.preserved.Count) { Write-Host 'Se conservaron tus ajustes personalizados.' }
