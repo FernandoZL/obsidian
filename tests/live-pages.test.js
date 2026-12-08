@@ -10,3 +10,27 @@ test('una tarea de un tablero personalizado se enlaza una vez y se conserva en s
 test('un tablero Kanban personalizado no recibe listas automáticas que el plugin convertiría en tareas',async()=>{const f=fixture(),p='04 - Proyectos/Tablero.md',text='---\nkanban-plugin: board\n---\n## Mi columna\n- [ ] Mi tarea real\n';f.files.get(p).text=text;const {readDocument}=require('../obsidian-plugin/workbench-model');await updateLivePages(f.app,[readDocument(text,{path:p,basename:'Tablero'})],'2026-10-21');assert.equal(f.files.get(p).text,text);assert.ok(f.files.get('01 - Hoy/Hoy.md').text.includes('Mi tarea real'));});
 
 test('protege Kanban legado basic y un tablero que cambia mientras se actualiza',async()=>{const f=fixture(),p='04 - Proyectos/Tablero.md',text='---\nkanban-plugin: basic\n---\n## Columna\n- [ ] Real\n';f.files.get(p).text=text;await updateLivePages(f.app,[],'2026-10-21');assert.equal(f.files.get(p).text,text);const g=fixture(),process=g.app.vault.process;g.app.vault.process=async(file,fn)=>{if(file.path===p)file.text=text;return process(file,fn);};await updateLivePages(g.app,[],'2026-10-21');assert.equal(g.files.get(p).text,text);});
+
+test('Inicio resume lo último que se hizo, agrupado por día y sin registros, índices ni memoria',async()=>{
+  const {summaryOf,recentWork}=require('../obsidian-plugin/live-pages');
+  assert.equal(summaryOf('[[Inicio]] · [[Guía]]\nVolver a: [[Guía]]\n\nSe instaló la app en **XAMPP** y quedó en [[Caja Chica|caja]].\n\n## Detalle\nOtra cosa'),'Se instaló la app en XAMPP y quedó en caja.');
+  assert.equal(summaryOf('Intro larga\n\n## Resumen\n- Cierre listo\n- Reporte enviado\n\n## Pasos\nNo'),'Cierre listo Reporte enviado');
+  assert.equal(summaryOf('```\ncodigo\n```\n<!-- NEURONAS START -->\nbloque\n<!-- NEURONAS END -->\nTexto real'),'Texto real');
+  assert.ok(summaryOf('palabra '.repeat(80)).length<=201);
+  const at=(d,h)=>new Date(d+'T'+h+':00').getTime();
+  const docs=[
+    {path:'04 - Proyectos/A.md',title:'A',kind:'note',modified:at('2026-12-08','10:00'),searchText:'Se hizo A.'},
+    {path:'04 - Proyectos/B.md',title:'B',kind:'project',modified:at('2026-12-07','09:00'),searchText:'Se hizo B.'},
+    {path:'01 - Hoy/Registro IA/2026-12-08.md',title:'Reg',kind:'log',modified:at('2026-12-08','11:00'),searchText:'- **Pedido:** algo'},
+    {path:'09 - Memoria IA/Decisiones/X.md',title:'Mem',kind:'note',modified:at('2026-12-08','11:00'),searchText:'memoria'},
+    {path:'07 - Recursos/Guía.md',title:'Guía',kind:'note',modified:at('2026-12-08','11:00'),searchText:'- [[a]]\n- [[b]]\n- [[c]]\n- [[d]]\n- [[e]]'},
+    {path:'Inicio.md',title:'Inicio',kind:'note',modified:at('2026-12-08','12:00'),searchText:'x'},
+    {path:'Viejo.md',title:'Viejo',kind:'note',modified:at('2026-11-01','12:00'),searchText:'viejo'}
+  ];
+  const out=recentWork('Inicio.md',docs,'2026-12-08',{days:2});
+  assert.match(out,/### Hoy\n\n- \*\*\[A\]\(<04%20-%20Proyectos\/A\.md>\)\*\* — Se hizo A\./);
+  assert.match(out,/### Ayer\n\n- \*\*\[B\]/);
+  for(const hidden of ['Reg','Mem','Guía','Viejo','[Inicio]'])assert.ok(!out.includes(hidden),hidden);
+  const f=fixture();await updateLivePages(f.app,docs,'2026-12-08');
+  assert.ok(f.files.get('Inicio.md').text.includes('## Lo último que se hizo\n\n### Hoy'));
+});
